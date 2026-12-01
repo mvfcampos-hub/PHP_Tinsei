@@ -50,6 +50,8 @@ return [
         'usuario' => env('CORREIOS_USUARIO'),
         'codigo_acesso' => env('CORREIOS_CODIGO_ACESSO'),
         'cartao_postagem' => env('CORREIOS_CARTAO_POSTAGEM'),
+        'contrato' => env('CORREIOS_CONTRATO'),
+        'cnpj' => env('CORREIOS_CNPJ'),
     ],
 
 ];

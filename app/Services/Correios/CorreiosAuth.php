@@ -2,17 +2,16 @@
 
 namespace App\Services\Correios;
 
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * Autenticação na API dos Correios (CWS) usando o cartão de postagem.
+ * Autenticação e consultas de contrato na API dos Correios (CWS).
  *
- * POST {base_url}/token/v1/autentica/cartaopostagem
  * Basic Auth: usuário do Meu Correios + código de acesso à API
- * Body: {"numero": "<cartão de postagem>"}
- *
- * A resposta traz o token e os dados do cartão (contrato, DR, CNPJ, etc.).
+ * (gerado em cws.correios.com.br > Gestão de acesso a API's).
  */
 class CorreiosAuth
 {
@@ -32,21 +31,71 @@ class CorreiosAuth
     }
 
     /**
-     * @return array<string, mixed> Resposta completa da API.
+     * POST /token/v1/autentica/cartaopostagem — token + dados do cartão
+     * (contrato, DR, CNPJ).
+     *
+     * @return array<string, mixed>
      */
     public function autenticarCartaoPostagem(string $numeroCartao): array
+    {
+        return $this->autenticar('/token/v1/autentica/cartaopostagem', $numeroCartao);
+    }
+
+    /**
+     * POST /token/v1/autentica/contrato — token vinculado ao contrato.
+     * Usado quando ainda não se sabe o número do cartão de postagem.
+     *
+     * @return array<string, mixed>
+     */
+    public function autenticarContrato(string $numeroContrato): array
+    {
+        return $this->autenticar('/token/v1/autentica/contrato', $numeroContrato);
+    }
+
+    /**
+     * GET /meucontrato/v1/empresas/{cnpj}/contratos/{contrato}/cartoes
+     * Lista os cartões de postagem do contrato.
+     *
+     * @return array<mixed> Resposta da API (lista de cartões, possivelmente paginada em "itens").
+     */
+    public function listarCartoes(string $token, string $cnpj, string $contrato): array
+    {
+        $cnpj = $this->somenteDigitos($cnpj);
+        $contrato = $this->somenteDigitos($contrato);
+
+        $response = $this->http()
+            ->withToken($token)
+            ->get("{$this->baseUrl}/meucontrato/v1/empresas/{$cnpj}/contratos/{$contrato}/cartoes");
+
+        return $this->tratar($response);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function autenticar(string $path, string $numero): array
     {
         if (blank($this->usuario) || blank($this->codigoAcesso)) {
             throw new RuntimeException('Defina CORREIOS_USUARIO e CORREIOS_CODIGO_ACESSO no .env.');
         }
 
-        $response = Http::withBasicAuth($this->usuario, $this->codigoAcesso)
-            ->acceptJson()
-            ->timeout(20)
-            ->post("{$this->baseUrl}/token/v1/autentica/cartaopostagem", [
-                'numero' => preg_replace('/\D/', '', $numeroCartao),
-            ]);
+        $response = $this->http()
+            ->withBasicAuth($this->usuario, $this->codigoAcesso)
+            ->post($this->baseUrl.$path, ['numero' => $this->somenteDigitos($numero)]);
 
+        return $this->tratar($response);
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::acceptJson()->timeout(20);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function tratar(Response $response): array
+    {
         if ($response->failed()) {
             $msgs = $response->json('msgs');
             $detalhe = is_array($msgs) ? implode(' | ', $msgs) : $response->body();
@@ -54,6 +103,11 @@ class CorreiosAuth
             throw new RuntimeException("Correios respondeu HTTP {$response->status()}: {$detalhe}");
         }
 
-        return $response->json();
+        return $response->json() ?? [];
+    }
+
+    private function somenteDigitos(string $valor): string
+    {
+        return preg_replace('/\D/', '', $valor);
     }
 }
