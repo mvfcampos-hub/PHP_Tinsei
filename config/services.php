@@ -43,4 +43,15 @@ return [
         'site_verification' => env('GOOGLE_SITE_VERIFICATION'),
     ],
 
+    // Correios (CWS — https://cws.correios.com.br). Usuário = login do Meu
+    // Correios; código de acesso = gerado em "Gestão de acesso a API's".
+    'correios' => [
+        'base_url' => env('CORREIOS_BASE_URL', 'https://api.correios.com.br'),
+        'usuario' => env('CORREIOS_USUARIO'),
+        'codigo_acesso' => env('CORREIOS_CODIGO_ACESSO'),
+        'cartao_postagem' => env('CORREIOS_CARTAO_POSTAGEM'),
+        'contrato' => env('CORREIOS_CONTRATO'),
+        'cnpj' => env('CORREIOS_CNPJ'),
+    ],
+
 ];
